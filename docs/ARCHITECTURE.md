@@ -254,14 +254,16 @@ BlinkFlow uses a local **SQLite** database (default location under `data/`, conf
 - Keep write frequency low (e.g., periodic interval summaries rather than per-frame rows) to minimize disk I/O and lock contention.
 - Support fast time-range queries for Plotly charts in `dashboard/charts.py`.
 
-### Core Logical Tables
+### Core Logical Tables (Schema Version 1)
 
-| Table | Purpose | Key Numerical / Categorical Fields |
+| Table | Purpose | Key Numerical / Categorical Columns |
 | :--- | :--- | :--- |
-| `sessions` | Tracks monitoring sessions | `session_id`, `started_at`, `ended_at`, `camera_enabled`, `typing_consent_enabled`, `status` |
-| `telemetry_intervals` | Stores periodic aggregated sensor & behavioural metrics (e.g., per-minute or per-window) | `id`, `session_id`, `timestamp`, `blink_count`, `blink_rate_per_min`, `mean_ear`, `head_pitch_deg`, `head_yaw_deg`, `head_roll_deg`, `key_events_count`, `mean_iki_ms`, `typing_active_sec`, `focus_load_score`, `data_quality_flag` |
-| `personal_baselines` | Persists calibrated per-user baseline parameters across sessions | `baseline_id`, `updated_at`, `baseline_blink_rate`, `baseline_ear`, `baseline_head_pitch_deg`, `baseline_iki_ms`, `sample_count`, `is_calibrated` |
-| `break_events` | Records adaptive break prompts and user responses | `id`, `session_id`, `prompted_at`, `reason_code`, `action_taken` (`accepted`, `snoozed`, `dismissed`, `expired`), `break_duration_sec` |
+| `schema_metadata` | Tracks schema version for migrations | `key` (PK), `value` |
+| `sessions` | Tracks monitoring sessions and aggregate `SessionSummary` metrics | `session_id` (PK), `started_at`, `ended_at`, `status`, `camera_enabled`, `typing_consent_enabled`, `total_duration_sec`, `active_monitoring_sec`, `mean_blink_rate_per_min`, `mean_ear`, `mean_posture_deviation_deg`, `mean_iki_ms`, `breaks_suggested`, `breaks_accepted`, `breaks_snoozed`, `breaks_dismissed`, `confidence` |
+| `telemetry_intervals` | Stores periodic aggregated eye, head-pose, consent-gated typing, and behavioural analysis summaries (FK `session_id` `ON DELETE CASCADE`) | `id` (PK), `session_id`, `timestamp`, `eye_status`, `ear_left`, `ear_right`, `ear_mean`, `blink_detected`, `blink_count`, `blink_rate_per_min`, `mean_blink_duration_ms`, `perclos`, `eye_confidence`, `head_pose_status`, `pitch_deg`, `yaw_deg`, `roll_deg`, `posture_deviation_deg`, `head_pose_confidence`, `typing_consent_granted`, `typing_status`, `typing_window_duration_sec`, `key_events_count`, `active_typing_sec`, `mean_iki_ms`, `iki_std_ms`, `typing_rate_keys_per_min`, `pause_duration_sec`, `typing_confidence`, `behavioural_state`, `focus_load_score`, `blink_rate_ratio`, `posture_drift_deg`, `typing_cadence_ratio`, `continuous_screen_sec`, `contributing_signals`, `analysis_confidence` |
+| `personal_baselines` | Persists calibrated `PersonalBaseline` parameters across sessions | `baseline_id` (PK), `updated_at`, `status`, `sample_count`, `baseline_blink_rate_per_min`, `baseline_ear`, `baseline_head_pitch_deg`, `baseline_head_yaw_deg`, `baseline_head_roll_deg`, `baseline_iki_ms`, `confidence` |
+| `break_recommendations` | Records `BreakRecommendation` prompts and user actions (FK `session_id` `ON DELETE CASCADE`) | `id` (PK), `session_id`, `timestamp`, `urgency`, `should_notify`, `recommended_break_sec`, `reason_code`, `message`, `cooldown_remaining_sec`, `action_state`, `confidence` |
+| `user_settings` | Persists scalar user settings (JSON-encoded `str \| int \| float \| bool`) | `setting_key` (PK), `setting_value`, `updated_at` |
 
 ### Privacy & Retention Safeguards
 
